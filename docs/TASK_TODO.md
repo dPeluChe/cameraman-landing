@@ -2,6 +2,27 @@
 
 Backlog for cameraman.dev.
 
+## Audit, 25 Dec 2026
+
+Found by a read-only audit; nothing was fixed. Lines refer to `main` on that day.
+
+- [ ] **P0-17: CI on `main` is red, so the next PR starts red.** The last run (47397705960, 4 Dec) fails only in
+      `tests/blueprint-drift.test.ts` ("has not modified files the blueprint owns"), because the commit that
+      pinned the hooks changed `lefthook.yml`. That test caught 0 regressions in 30 days across the clones,
+      and the blueprint already dropped it.
+      Fix: delete the test. **Keep `.blueprint-lock.json`:** `src/lib/site-url.mjs` reads it to refuse a
+      deploy that still says `example.com`. It can go only after copying the blueprint's current
+      `site-url.mjs`, which no longer needs it.
+      Done when: CI is green on `main`, and a CI build without `SITE_URL` still fails.
+      The `main` run of 14 Nov also failed; that cause was not checked.
+- [ ] **Two instructions point to files this clone does not have.** `AGENTS.md:42` uses
+      `src/content/posts/es/bitacora-digital-v3.md` as its example and `CLAUDE.md:124` sends to
+      `docs/GUIDES/NEW_LANDING.md`; both live only in the blueprint. Use a file that exists here, and link
+      the guide in `github.com/dPeluChe/landings-base`.
+      Done when: every path named in `AGENTS.md` and `CLAUDE.md` exists.
+- [ ] **`scheduled-checks.yml` has no `concurrency`** (low, prevention). Two runs can overlap.
+      Done when: the workflow declares a `concurrency` group.
+
 ## Before launch
 
 - [ ] Vercel: `SITE_URL=https://cameraman.dev` for Preview and Production (the build refuses without it)
