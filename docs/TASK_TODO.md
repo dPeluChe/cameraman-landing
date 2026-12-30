@@ -6,26 +6,10 @@ Backlog for cameraman.dev.
 
 Found by a read-only audit; nothing was fixed. Lines refer to `main` on that day.
 
-- [ ] **P0-17: CI on `main` is red, so the next PR starts red.** The last run (47397705960, 4 Dec) fails in
-      three jobs:
-      1. **Build & Test**, `tests/blueprint-drift.test.ts` ("has not modified files the blueprint owns"): the
-         commit that pinned the hooks changed `lefthook.yml`. That test caught 0 regressions in 30 days
-         across the clones, and the blueprint already dropped it.
-      2. **Build & Test** and **Verify clone**, `tests/build-output.test.ts` ("gives every post a sitemap
-         lastmod..."): `posts()` (line 598) reads `src/content/posts`, which has no files here, so git does
-         not carry it and a fresh checkout fails with ENOENT. It passes locally only while the empty folders
-         exist.
-      3. **Verify clone**, `tests/build-output.test.ts` ("translates the segment in hreflang instead of only
-         the prefix"): fails only after the reset that job does. Cause not checked.
-      4. **Lint & Type Check**, `npm audit --audit-level=high`: 3 vulnerabilities that day, 12 on 30 Dec
-         (2 critical, one of them in `vite`'s dev server).
-      Fix: delete the drift test, make `posts()` return no posts when the folder is missing, find the
-      hreflang cause, and run `npm audit fix`.
-      **Keep `.blueprint-lock.json`:** `src/lib/site-url.mjs` reads it to refuse a deploy that still says
-      `example.com`. It can go only after copying the blueprint's current `site-url.mjs`, which no longer
-      needs it.
-      Done when: CI is green on `main`, and a CI build without `SITE_URL` still fails.
-      The `main` run of 14 Nov also failed; that cause was not checked.
+- [ ] **The blueprint lock is still needed.** `src/lib/site-url.mjs` reads `.blueprint-lock.json` to refuse a
+      deploy that still says `example.com`, so do not delete it. It can go only after copying the blueprint's
+      current `site-url.mjs`, which no longer needs it.
+      Done when: the lock is gone and a CI build without `SITE_URL` still fails.
 - [ ] **Two instructions point to files this clone does not have.** `AGENTS.md:42` uses
       `src/content/posts/es/bitacora-digital-v3.md` as its example and `CLAUDE.md:124` sends to
       `docs/GUIDES/NEW_LANDING.md`; both live only in the blueprint. Use a file that exists here, and link

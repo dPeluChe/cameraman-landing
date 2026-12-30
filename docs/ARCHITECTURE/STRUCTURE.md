@@ -28,7 +28,7 @@ src/
 
 scripts/                    Node scripts: init-clone, apply-preset, generate-og,
                             generate-static-assets, sync-content, audit-build, reset-content
-tests/                      Vitest: schemas, routing, contact, contrast, build output, drift
+tests/                      Vitest: schemas, routing, contact, contrast, build output, docs guards
 docs/                       ARCHITECTURE/ and GUIDES/ — the real documentation
 ```
 

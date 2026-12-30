@@ -35,10 +35,10 @@ told "you had not touched content" and nearly lost a commit to an `rm -rf`.
 **Why both.** A clone records a deliberate divergence by moving that path into
 `owned` in its own lock. A fresh checkout cannot know about it, so reading only
 the destination's lock skipped six of one clone's files without a word — and
-drift stayed green afterwards, because those files had silently gone back to the
-blueprint's versions. Files carried for that reason are listed separately at the
-end of the run, and `carry` records them as owned in the new lock so the drift
-guard agrees instead of failing on a change `carry` itself made.
+nothing said so, because those files had silently gone back to the blueprint's
+versions. Files carried for that reason are listed separately at the
+end of the run, and `carry` records them as owned in the new lock so the next
+update carries them too.
 
 ### New required fields
 
@@ -61,8 +61,9 @@ not let anyone tell you it is safe to.
 
 ## What keeps it cheap: `.blueprint-lock.json`
 
-`npm run reset` writes a fingerprint of every file the blueprint owns. From then
-on `tests/blueprint-drift.test.ts` fails if any of them changes.
+`npm run reset` writes a fingerprint of every file the blueprint owns, plus the
+list of paths the clone owns. `carry` reads that list; no test compares the
+fingerprints.
 
 | Path | Owner |
 |---|---|
@@ -72,26 +73,6 @@ on `tests/blueprint-drift.test.ts` fails if any of them changes.
 | `public/**` | the clone |
 | `docs/TASK_TODO.md`, `package.json`, `README.md`, `CLAUDE.md` | the clone |
 | everything else | the blueprint |
-
-The test is not there to forbid customization. It is there so you find out **the
-day re-cloning stops being free** — the first component that lands in
-`src/components/`, the first helper in `src/lib/`. Without it you discover that
-months later, mid-migration, with no idea when it happened.
-
-### How the test knows where it is
-
-The discriminator is `.blueprint-source`, a marker the blueprint ships and `reset`
-deletes. Three states, not two:
-
-| | |
-|---|---|
-| Marker present | the blueprint — skip |
-| No marker, lock present | a clone — verify |
-| No marker, no lock | a clone that never reset — **fail**, and say to run it |
-
-The earlier version inferred "blueprint" from the lock being absent. Absence also
-means "a clone that never ran reset", so the guard switched itself off in exactly
-the case it was written for, silently and in green.
 
 ### What the lock does and does not see
 

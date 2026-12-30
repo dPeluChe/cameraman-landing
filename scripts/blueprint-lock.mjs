@@ -3,8 +3,7 @@
 // A clone's divergence is small and portable — content, tokens, brand assets —
 // because of rules 1 and 2 in CLAUDE.md. That is what makes "re-clone and reload"
 // cost minutes instead of a merge. This file exists to keep that true: it records
-// what the blueprint shipped so a test can tell you the day the clone starts
-// editing blueprint code, which is the day re-cloning stops being free.
+// what the blueprint shipped and which paths `carry` must keep on a re-clone.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';

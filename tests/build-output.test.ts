@@ -229,7 +229,10 @@ describe.skipIf(!built)("built pages", () => {
     expect(html).toContain(
       `href="${ORIGIN}/${other}/${en.routes[key].segment}"`,
     );
-    expect(html).not.toContain(`/${other}/${es.routes[key].segment}`);
+    // Closing quote: "contact" is a prefix of "contacto", so a bare substring matches the right link.
+    expect(html).not.toContain(
+      `href="${ORIGIN}/${other}/${es.routes[key].segment}"`,
+    );
   });
 
   it("resolves every internal link to a built page", async () => {
@@ -595,8 +598,14 @@ describe.skipIf(!built)("built pages", () => {
 
     async function posts(): Promise<Post[]> {
       const found: Post[] = [];
-      for (const locale of await readdir(POSTS)) {
-        for (const name of await readdir(join(POSTS, locale))) {
+      // git drops an empty posts/, so a clone without posts has no directory at all.
+      const dirs = existsSync(POSTS)
+        ? await readdir(POSTS, { withFileTypes: true })
+        : [];
+      for (const { name: locale } of dirs.filter((d) => d.isDirectory())) {
+        for (const name of (await readdir(join(POSTS, locale))).filter((n) =>
+          n.endsWith(".md"),
+        )) {
           const raw = await readFile(join(POSTS, locale, name), "utf8");
           if (/^draft:\s*true/m.test(raw)) continue;
           const field = (key: string) =>
