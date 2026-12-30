@@ -599,7 +599,9 @@ describe.skipIf(!built)("built pages", () => {
     async function posts(): Promise<Post[]> {
       const found: Post[] = [];
       // git drops an empty posts/, so a clone without posts has no directory at all.
-      const dirs = await readdir(POSTS, { withFileTypes: true }).catch(() => []);
+      const dirs = existsSync(POSTS)
+        ? await readdir(POSTS, { withFileTypes: true })
+        : [];
       for (const { name: locale } of dirs.filter((d) => d.isDirectory())) {
         for (const name of (await readdir(join(POSTS, locale))).filter((n) =>
           n.endsWith(".md"),

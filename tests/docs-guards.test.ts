@@ -2,12 +2,27 @@
 import { describe, expect, it } from 'vitest';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isOwned } from '../scripts/blueprint-lock.mjs';
 
 // A count in prose drifts silently; the table it points at cannot. Digits and
 // the spelled-out numbers around the real set, on every name the docs have
 // used for it.
 const STALE_COUNT =
   /\b(?:\d+|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b\s+(?:available\s+)?(?:block\s+types|section\s+types|variants)\b/i;
+
+// `carry` keeps only owned paths: one missing from the list loses the clone's edits.
+describe('the clone edit surface is owned', () => {
+  it.each([
+    'src/styles/tokens.css',
+    'src/lib/fonts.mjs',
+    'src/lib/locales.mjs',
+    'src/content/site/es.json',
+    'src/assets/brand/logo.svg',
+    'package.json',
+  ])('%s', (path) => {
+    expect(isOwned(path), `A clone edits ${path}, so it must be in OWNED.`).toBe(true);
+  });
+});
 
 describe('CONTENT_SCHEMA.md states no block-type count', () => {
   it('matches no count that could go stale', async () => {
