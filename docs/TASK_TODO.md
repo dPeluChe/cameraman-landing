@@ -6,15 +6,21 @@ Backlog for cameraman.dev.
 
 Found by a read-only audit; nothing was fixed. Lines refer to `main` on that day.
 
-- [ ] **P0-17: CI on `main` is red, so the next PR starts red.** The last run (47397705960, 4 Dec) fails in two
-      tests:
-      1. `tests/blueprint-drift.test.ts` ("has not modified files the blueprint owns"), because the commit
-         that pinned the hooks changed `lefthook.yml`. That test caught 0 regressions in 30 days across the
-         clones, and the blueprint already dropped it.
-      2. `tests/build-output.test.ts` ("gives every post a sitemap lastmod..."): `posts()` (line 598) reads
-         `src/content/posts`, which has no files here, so git does not carry it and a fresh checkout fails
-         with ENOENT. It passes locally only while the empty folders exist.
-      Fix: delete the drift test, and make `posts()` return no posts when the folder is missing.
+- [ ] **P0-17: CI on `main` is red, so the next PR starts red.** The last run (47397705960, 4 Dec) fails in
+      three jobs:
+      1. **Build & Test**, `tests/blueprint-drift.test.ts` ("has not modified files the blueprint owns"): the
+         commit that pinned the hooks changed `lefthook.yml`. That test caught 0 regressions in 30 days
+         across the clones, and the blueprint already dropped it.
+      2. **Build & Test** and **Verify clone**, `tests/build-output.test.ts` ("gives every post a sitemap
+         lastmod..."): `posts()` (line 598) reads `src/content/posts`, which has no files here, so git does
+         not carry it and a fresh checkout fails with ENOENT. It passes locally only while the empty folders
+         exist.
+      3. **Verify clone**, `tests/build-output.test.ts` ("translates the segment in hreflang instead of only
+         the prefix"): fails only after the reset that job does. Cause not checked.
+      4. **Lint & Type Check**, `npm audit --audit-level=high`: 3 vulnerabilities that day, 12 on 30 Dec
+         (2 critical, one of them in `vite`'s dev server).
+      Fix: delete the drift test, make `posts()` return no posts when the folder is missing, find the
+      hreflang cause, and run `npm audit fix`.
       **Keep `.blueprint-lock.json`:** `src/lib/site-url.mjs` reads it to refuse a deploy that still says
       `example.com`. It can go only after copying the blueprint's current `site-url.mjs`, which no longer
       needs it.
@@ -24,7 +30,7 @@ Found by a read-only audit; nothing was fixed. Lines refer to `main` on that day
       `src/content/posts/es/bitacora-digital-v3.md` as its example and `CLAUDE.md:124` sends to
       `docs/GUIDES/NEW_LANDING.md`; both live only in the blueprint. Use a file that exists here, and link
       the guide in `github.com/dPeluChe/landings-base`.
-      Done when: every path named in `AGENTS.md` and `CLAUDE.md` exists.
+      Done when: every repo path named in `AGENTS.md` and `CLAUDE.md` exists.
 - [ ] **`scheduled-checks.yml` has no `concurrency`** (low, prevention). Two runs can overlap.
       Done when: the workflow declares a `concurrency` group.
 
