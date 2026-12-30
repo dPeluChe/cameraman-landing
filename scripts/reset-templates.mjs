@@ -13,7 +13,7 @@ export const DROP = [
   'docs/GUIDES/NEW_LANDING.md',
   'docs/GUIDES/CLONE_PROMPT.md',
   'src/assets/demo',
-  // Removing it is what makes this a clone; the drift test keys off its absence.
+  // Removing it is what makes this a clone.
   MARKER,
 ];
 

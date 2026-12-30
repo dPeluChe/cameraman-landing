@@ -265,7 +265,7 @@ for (const locale of LOCALES) {
 }
 
 // Written last: it fingerprints the repo as the clone starts, which is exactly
-// the blueprint state. tests/blueprint-drift.test.ts checks it from then on.
+// the blueprint state. `npm run carry` reads it when updating.
 async function writeLock() {
   if (APPLY) {
     const lock = {

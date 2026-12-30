@@ -31,8 +31,8 @@ if (resolve(FROM) === ROOT) die('Source and destination are the same checkout.')
 // The source's lock is the authority on what the OLD clone owned: a clone
 // records a deliberate divergence by moving that path into `owned`, and the
 // fresh checkout cannot know about it. Reading only the destination's lock
-// silently skipped six files in a real clone -- and drift stayed green
-// afterwards, because they had been reverted to the blueprint's own versions.
+// silently skipped six files in a real clone, and nothing said so afterwards:
+// they had been reverted to the blueprint's own versions.
 // The destination's list is still unioned in: it may carry paths added upstream
 // since the old clone was cut.
 const destLock = join(ROOT, '.blueprint-lock.json');
@@ -120,21 +120,20 @@ if (filled.length) {
 }
 
 // Named out loud: these are the ones a destination-only read would have dropped,
-// and their loss is invisible afterwards because the drift test would pass.
+// and their loss is invisible afterwards: nothing compares the files.
 if (claimedByClone.length) {
   console.log(`\n[carry] carried because the OLD clone claimed them, not because the blueprint lists them:`);
   for (const entry of claimedByClone) console.log(`           ${entry}`);
   console.log(`[carry] Re-check each against the new blueprint — a fix upstream may have made the divergence unnecessary.`);
 
-  // Carrying a divergence without recording it fails the drift test on the next
-  // run, for a change carry made deliberately. The lock is the record, so carry
-  // writes it rather than telling you to.
+  // Unrecorded, the next carry would drop these paths. The lock is the record, so
+  // carry writes it rather than telling you to.
   if (APPLY) {
     const lock = JSON.parse(await readFile(destLock, 'utf8'));
     lock.owned = owned;
     for (const entry of claimedByClone) delete lock.files[entry];
     await writeFile(destLock, `${JSON.stringify(lock, null, 2)}\n`, 'utf8');
-    console.log(`[carry] Recorded them as owned in .blueprint-lock.json, so the drift guard agrees.`);
+    console.log(`[carry] Recorded them as owned in .blueprint-lock.json, so the next carry keeps them.`);
   }
 }
 
