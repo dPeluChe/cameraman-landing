@@ -15,8 +15,6 @@ Found by a read-only audit; nothing was fixed. Lines refer to `main` on that day
       `docs/GUIDES/NEW_LANDING.md`; both live only in the blueprint. Use a file that exists here, and link
       the guide in `github.com/dPeluChe/landings-base`.
       Done when: every repo path named in `AGENTS.md` and `CLAUDE.md` exists.
-- [ ] **`scheduled-checks.yml` has no `concurrency`** (low, prevention). Two runs can overlap.
-      Done when: the workflow declares a `concurrency` group.
 
 ## Before launch
 
