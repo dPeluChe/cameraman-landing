@@ -16,11 +16,13 @@ concurrency:
 env:
   SITE_URL: ${{ vars.SITE_URL }}
 
+# Public repo: pull requests from forks go to a GitHub-hosted runner. A fork can edit this file, so
+# the real gate is Settings > Actions > General > approval for all external contributors.
 jobs:
   lint-and-typecheck:
     name: Lint & Type Check
-    runs-on: [self-hosted, sbk-small]
-    timeout-minutes: 10
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","sbk-small"]') }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Runner image inventory
@@ -32,10 +34,10 @@ jobs:
           node -v 2>/dev/null || echo 'node: not in image'
           npm -v 2>/dev/null || echo 'npm: not in image'
           docker --version 2>/dev/null || echo 'docker: not in image'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: package.json
-          cache: npm
+          package-manager-cache: false
       - run: npm ci
       - name: Astro check (0 errors, 0 warnings, 0 hints)
         run: npm run check
@@ -50,8 +52,8 @@ jobs:
 
   build-and-test:
     name: Build & Test
-    runs-on: [self-hosted, sbk-small]
-    timeout-minutes: 15
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","sbk-small"]') }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Runner image inventory
@@ -63,10 +65,10 @@ jobs:
           node -v 2>/dev/null || echo 'node: not in image'
           npm -v 2>/dev/null || echo 'npm: not in image'
           docker --version 2>/dev/null || echo 'docker: not in image'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: package.json
-          cache: npm
+          package-manager-cache: false
       - name: Font CDN egress
         run: node scripts/check-font-egress.mjs
       - run: npm ci
@@ -80,8 +82,8 @@ jobs:
   # Own job so its extra astro builds run beside Build & Test instead of after it.
   verify-clone:
     name: Verify clone
-    runs-on: [self-hosted, sbk-small]
-    timeout-minutes: 20
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","sbk-small"]') }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Runner image inventory
@@ -93,10 +95,10 @@ jobs:
           node -v 2>/dev/null || echo 'node: not in image'
           npm -v 2>/dev/null || echo 'npm: not in image'
           docker --version 2>/dev/null || echo 'docker: not in image'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: package.json
-          cache: npm
+          package-manager-cache: false
       - name: Font CDN egress
         run: node scripts/check-font-egress.mjs
       - run: npm ci
