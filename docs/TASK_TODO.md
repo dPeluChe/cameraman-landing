@@ -6,13 +6,18 @@ Backlog for cameraman.dev.
 
 Found by a read-only audit; nothing was fixed. Lines refer to `main` on that day.
 
-- [ ] **P0-17: CI on `main` is red, so the next PR starts red.** The last run (47397705960, 4 Dec) fails only in
-      `tests/blueprint-drift.test.ts` ("has not modified files the blueprint owns"), because the commit that
-      pinned the hooks changed `lefthook.yml`. That test caught 0 regressions in 30 days across the clones,
-      and the blueprint already dropped it.
-      Fix: delete the test. **Keep `.blueprint-lock.json`:** `src/lib/site-url.mjs` reads it to refuse a
-      deploy that still says `example.com`. It can go only after copying the blueprint's current
-      `site-url.mjs`, which no longer needs it.
+- [ ] **P0-17: CI on `main` is red, so the next PR starts red.** The last run (47397705960, 4 Dec) fails in two
+      tests:
+      1. `tests/blueprint-drift.test.ts` ("has not modified files the blueprint owns"), because the commit
+         that pinned the hooks changed `lefthook.yml`. That test caught 0 regressions in 30 days across the
+         clones, and the blueprint already dropped it.
+      2. `tests/build-output.test.ts` ("gives every post a sitemap lastmod..."): `posts()` (line 598) reads
+         `src/content/posts`, which has no files here, so git does not carry it and a fresh checkout fails
+         with ENOENT. It passes locally only while the empty folders exist.
+      Fix: delete the drift test, and make `posts()` return no posts when the folder is missing.
+      **Keep `.blueprint-lock.json`:** `src/lib/site-url.mjs` reads it to refuse a deploy that still says
+      `example.com`. It can go only after copying the blueprint's current `site-url.mjs`, which no longer
+      needs it.
       Done when: CI is green on `main`, and a CI build without `SITE_URL` still fails.
       The `main` run of 14 Nov also failed; that cause was not checked.
 - [ ] **Two instructions point to files this clone does not have.** `AGENTS.md:42` uses
