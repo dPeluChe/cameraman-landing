@@ -10,9 +10,13 @@ interface ArgosConfig {
 
 /** The privacy page promises this: a browser that asks not to be tracked is not. */
 function asksNotToBeTracked(): boolean {
-  const { globalPrivacyControl } = navigator as Navigator & { globalPrivacyControl?: boolean };
-  return globalPrivacyControl === true || navigator.doNotTrack === '1';
+  const { globalPrivacyControl, doNotTrack } = navigator as Navigator & { globalPrivacyControl?: boolean };
+  // Old Safari only has it on window; old Firefox says "yes".
+  const signals = [doNotTrack, (window as Window & { doNotTrack?: string }).doNotTrack];
+  return globalPrivacyControl === true || signals.some((signal) => signal === '1' || signal === 'yes');
 }
+
+const UNUSED_INTEGRATIONS = ['BrowserSession', 'Breadcrumbs', 'Console'];
 
 // Sentry is the heaviest script of the page, so it waits for an idle browser.
 // Errors thrown before that are kept and sent once it is up.
@@ -34,9 +38,9 @@ function reportErrors({ dsn, environment, release }: ArgosConfig) {
       release,
       beforeSend: argosBeforeSend,
       tracesSampleRate: 0,
-      // The privacy page says no cookies and no stored IP: do not even ask for them.
+      // The privacy page lists what is collected: no IP, cookies, clicks, keys or console text.
       dataCollection: { userInfo: false, cookies: false },
-      integrations: (defaults) => defaults.filter(({ name }) => name !== 'BrowserSession'),
+      integrations: (defaults) => defaults.filter(({ name }) => !UNUSED_INTEGRATIONS.includes(name)),
     });
     for (const error of early) captureException(error);
   };

@@ -7,11 +7,11 @@ vi.mock('@sentry/browser', () => ({ init: vi.fn(), captureException: vi.fn() }))
 
 const CONFIG = { dsn: 'https://key@argos.example.com/7', environment: 'production', isNotFound: false };
 
-async function loadPage(navigatorProps: object, config: object | null = CONFIG) {
+async function loadPage(navigatorProps: object, config: object | null = CONFIG, windowProps: object = {}) {
   const element = config && { dataset: { argos: JSON.stringify(config) } };
   vi.stubGlobal('navigator', navigatorProps);
   vi.stubGlobal('document', { querySelector: () => element });
-  vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn(), setTimeout: vi.fn() });
+  vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn(), setTimeout: vi.fn(), ...windowProps });
   await import('../src/site/argos');
 }
 
@@ -28,9 +28,14 @@ describe('argos on the page', () => {
     expect(sdk.notFound).not.toHaveBeenCalled();
   });
 
-  // The privacy page promises these two.
-  it.each([{ doNotTrack: '1' }, { globalPrivacyControl: true }])('does nothing for %o', async (signal) => {
-    await loadPage(signal);
+  // The privacy page promises this.
+  it.each([
+    [{ doNotTrack: '1' }, {}],
+    [{ doNotTrack: 'yes' }, {}],
+    [{ globalPrivacyControl: true }, {}],
+    [{}, { doNotTrack: '1' }],
+  ])('does nothing for navigator %o and window %o', async (navigatorSignal, windowSignal) => {
+    await loadPage(navigatorSignal, CONFIG, windowSignal);
     expect(sdk.init).not.toHaveBeenCalled();
   });
 

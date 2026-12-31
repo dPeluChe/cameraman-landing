@@ -18,10 +18,11 @@ A Vercel production deploy reports as `production`, a preview as `staging` and a
 
 ## What is tracked
 
-- Pageviews, reading time and web vitals.
+- Pageviews (with campaign tags and `?ref=`), reading time, scroll depth and web vitals.
 - `outbound_click`, which includes the download links to GitHub, and `file_download`.
 - `not_found` on the 404 page.
-- Uncaught errors, through Sentry's SDK. It loads when the browser is idle.
+- Uncaught errors, through Sentry's SDK, without breadcrumbs: no clicks, keys, console or requests.
+  It loads when the browser is idle.
 
 A browser that sends Do Not Track or Global Privacy Control loads the script but sends and stores
 nothing. The "This website" section of `src/content/pages/<locale>/privacy.json` describes all of
