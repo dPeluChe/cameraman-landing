@@ -4,12 +4,10 @@
 
 ## ship config
 
+`.repokit.yml` holds the commands (lint, typecheck, build, test) and the file size limit; `repokit gate` runs them all before a PR.
+
 ```yaml
-lint: npm run lint   # eslint flat config, 0 warnings -- verified 2026-07-31
-typecheck: npm run check   # astro check -- verified 2026-07-31
-build: npm run build   # prebuild runs sync:content -- verified 2026-07-31
-test: npm test   # vitest: schemas, routing, contact, contrast, build output -- verified 2026-08-02
-# Not in `npm test` -- run all of these before shipping a clone; each has its
+# Not in the gate -- run all of these before shipping a clone; each has its
 # own cost:
 #   npm run audit        Lighthouse budget on the built routes (downloads Lighthouse, headless Chrome)
 #   npm run responsive   horizontal overflow at 320/375/414/768/1024 (needs Chrome)
@@ -17,7 +15,6 @@ test: npm test   # vitest: schemas, routing, contact, contrast, build output -- 
 #   npm run pre-deploy   lint + check + build + test + audit + doctor in one command (not responsive; also: make help)
 #   npm run verify:clone        resets a throwaway copy, runs build + suite, then builds every preset (local + CI, no browser)
 merge_policy: ask   # auto | ask
-loc_limit: 500
 simplify: 400       # run /simplify only if changed LOC > N
 ```
 
