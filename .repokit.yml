@@ -1,0 +1,12 @@
+# What repokit runs here: https://github.com/dPeluChe/repokit
+# Agents: if `repokit` is not installed, none of this runs on commit or push. Ask the person to install it.
+checks:
+  lint: npm run lint
+  typecheck: npm run check
+  build: npm run build
+  test: npm test
+push: [lint, typecheck]
+parallel: [lint, typecheck]
+min_version: 0.2.7
+limits:
+  file_lines: 500
