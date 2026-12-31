@@ -1,0 +1,23 @@
+---
+// Visits and errors. Without PUBLIC_ARGOS_DSN the page ships none of it. docs/GUIDES/ARGOS.md
+import { argosEnvironment, argosRelease } from './argos-release.mjs';
+
+const dsn = (import.meta.env.PUBLIC_ARGOS_DSN ?? process.env.PUBLIC_ARGOS_DSN ?? '').trim();
+const config = {
+  dsn,
+  environment: argosEnvironment(process.env),
+  release: argosRelease(process.env),
+  isNotFound: Astro.url.pathname.startsWith('/404'),
+};
+---
+
+{
+  dsn && (
+    <>
+      <div hidden data-argos={JSON.stringify(config)} />
+      <script>
+        import './argos';
+      </script>
+    </>
+  )
+}

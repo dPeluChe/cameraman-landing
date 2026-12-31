@@ -4,6 +4,7 @@
 import Footer from '../../components/layout/Footer.astro';
 import FloatingContact from '../../components/ui/FloatingContact.astro';
 import StickyMobileCta from '../../components/ui/StickyMobileCta.astro';
+import Argos from '../Argos.astro';
 import type { SiteEntry } from '../../lib/content';
 import type { Locale } from '../../lib/i18n';
 
@@ -18,3 +19,4 @@ const { site, locale } = Astro.props;
 <Footer site={site} locale={locale} />
 <FloatingContact site={site} />
 <StickyMobileCta site={site} />
+<Argos />

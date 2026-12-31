@@ -21,6 +21,7 @@ cannot catch.**
 | `tests/nav-vs-routes.test.ts` | Every internal nav and footer link resolves to a page the router builds, so a segment rename cannot leave hrefs 404ing. |
 | `tests/contact.test.ts` | Form transport, honeypot behavior, Markdown HTML escaping. |
 | `tests/security.test.ts` | CMS content cannot inject script: the safe-URL rule, both markdown renderers, and the analytics snippet. |
+| `tests/argos.test.ts` | Argos starts only with a config, never for a browser that asks not to be tracked, and only a production deploy reports as production. |
 | `tests/contrast.test.ts` | WCAG ratios computed over every declared token pair, both themes. |
 | `tests/build-output.test.ts` | The HTML actually shipped in `dist/`. |
 | `tests/fonts.test.ts` | Font config: every declared font is preloaded through `font-vars.mjs`, and each sets `styles` (Astro defaults to normal plus italic). |

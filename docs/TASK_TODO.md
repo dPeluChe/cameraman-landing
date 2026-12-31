@@ -19,6 +19,7 @@ Found by a read-only audit; nothing was fixed. Lines refer to `main` on that day
 ## Before launch
 
 - [ ] Vercel: `SITE_URL=https://cameraman.dev` for Preview and Production (the build refuses without it)
+- [ ] Vercel: `PUBLIC_ARGOS_DSN` for Preview and Production, then check that visits arrive (`docs/GUIDES/ARGOS.md`)
 - [ ] Search Console: verify the domain and submit `/sitemap-index.xml`
 - [ ] Apex-to-www (or the reverse) redirect is a 308, not a 307
 
