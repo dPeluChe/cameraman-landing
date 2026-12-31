@@ -119,10 +119,23 @@ describe('argos asks first', () => {
   });
 
   it('saves a first no', async () => {
-    const { decline } = await loadPage();
+    const { decline, change } = await loadPage();
     decline.click();
+    expect(change.focus).toHaveBeenCalledWith({ preventScroll: true });
     expect(sdk.init).not.toHaveBeenCalledWith(TRACKING);
     expect(sdk.init.mock.invocationCallOrder[0]).toBeLessThan(sdk.revokeConsent.mock.invocationCallOrder[0]!);
+  });
+
+  it('a no here wins over a yes saved meanwhile in another tab', async () => {
+    const { decline, storage } = await loadPage();
+    storage['argos.consent'] = 'granted';
+    let answerAtStart: string | null = 'not started';
+    sdk.init.mockImplementationOnce(() => {
+      answerAtStart = storage.getItem('argos.consent');
+      return { collecting: () => false };
+    });
+    decline.click();
+    expect(answerAtStart).toBeNull();
   });
 
   it('a later no removes the IDs, keeps the answer and gives the focus back', async () => {

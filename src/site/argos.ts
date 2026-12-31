@@ -116,7 +116,11 @@ function accept(config: ArgosConfig) {
 }
 
 function decline(config: ArgosConfig) {
-  if (!getClient()) init({ ...connection(config), engagement: false, webVitals: false });
+  if (!getClient()) {
+    // Another tab may have saved a yes since: starting on it would send a heartbeat.
+    eachStorage((storage) => storage.removeItem(ANSWER_KEY));
+    init({ ...connection(config), engagement: false, webVitals: false });
+  }
   revokeConsent();
   // Closed: a refused SDK still notes the time of the visit when the page is left.
   close();
@@ -131,12 +135,12 @@ function start(notice: HTMLElement) {
   }
   const config = JSON.parse(notice.dataset.argos!) as ArgosConfig;
   const change = document.querySelector<HTMLElement>('[data-consent-change]');
-  let openedFromButton = false;
 
   const answerWith = (selector: string, answer: (config: ArgosConfig) => void) =>
     notice.querySelector(selector)?.addEventListener('click', () => {
       notice.hidden = true;
-      if (openedFromButton) change?.focus();
+      // The pressed button is gone; this one sits right before it in the page.
+      change?.focus({ preventScroll: true });
       answer(config);
     });
   answerWith('[data-consent="accept"]', accept);
@@ -144,7 +148,6 @@ function start(notice: HTMLElement) {
 
   if (change) change.hidden = false;
   change?.addEventListener('click', () => {
-    openedFromButton = true;
     notice.hidden = false;
     notice.querySelector<HTMLElement>('h2')?.focus();
   });
