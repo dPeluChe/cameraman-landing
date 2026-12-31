@@ -1,0 +1,18 @@
+{
+  "en": {
+    "title": "Can we measure your visit?",
+    "body": "If you accept, we save random IDs in your browser to count visits. If you decline, we save only your answer and send nothing.",
+    "accept": "Accept",
+    "decline": "Decline",
+    "details": "What we record",
+    "change": "Visit measurement"
+  },
+  "es": {
+    "title": "¿Podemos medir tu visita?",
+    "body": "Si aceptas, guardamos identificadores al azar en tu navegador para contar visitas. Si rechazas, solo guardamos tu respuesta y no enviamos nada.",
+    "accept": "Aceptar",
+    "decline": "Rechazar",
+    "details": "Qué registramos",
+    "change": "Medición de visitas"
+  }
+}
