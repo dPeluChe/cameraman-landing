@@ -24,12 +24,22 @@ A Vercel production deploy reports as `production`, a preview as `staging` and a
 - Uncaught errors, through Sentry's SDK, without breadcrumbs: no clicks, keys, console or requests.
   It loads when the browser is idle.
 
-A browser that sends Do Not Track or Global Privacy Control loads the script but sends and stores
-nothing. The "This website" section of `src/content/pages/<locale>/privacy.json` describes all of
-this: change both together, and its date.
+## Consent
+
+Nothing is tracked until the visitor accepts the notice (`src/site/Argos.astro`, texts in
+`src/site/consent.json`). No answer counts as a no. The SDK keeps the answer in `argos.consent`.
+
+- Do Not Track and Global Privacy Control count as a no, and the notice is not shown.
+- "Visit measurement", at the bottom of every page, opens the notice again.
+- A later no also removes the IDs that were saved.
+
+The "This website" section of `src/content/pages/<locale>/privacy.json` describes all of this:
+change both together, and its date.
 
 ## Not covered
 
+- Visitors who decline or do not answer are not counted at all. Counting them without storing
+  anything needs a new mode in the Argos SDK, already requested.
 - Visits of AI agents (ChatGPT, Claude) do not run the script. They need a Vercel middleware, as in
   `dpeluche-landing`.
 - Source maps are not uploaded, so production stack traces stay minified.
