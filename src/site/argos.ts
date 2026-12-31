@@ -16,8 +16,6 @@ function asksNotToBeTracked(): boolean {
   return globalPrivacyControl === true || signals.some((signal) => signal === '1' || signal === 'yes');
 }
 
-const UNUSED_INTEGRATIONS = ['BrowserSession', 'Breadcrumbs', 'Console'];
-
 // Sentry is the heaviest script of the page, so it waits for an idle browser.
 // Errors thrown before that are kept and sent once it is up.
 function reportErrors({ dsn, environment, release }: ArgosConfig) {
@@ -40,7 +38,8 @@ function reportErrors({ dsn, environment, release }: ArgosConfig) {
       tracesSampleRate: 0,
       // The privacy page lists what is collected: no IP, cookies, clicks, keys or console text.
       dataCollection: { userInfo: false, cookies: false },
-      integrations: (defaults) => defaults.filter(({ name }) => !UNUSED_INTEGRATIONS.includes(name)),
+      maxBreadcrumbs: 0,
+      integrations: (defaults) => defaults.filter(({ name }) => name !== 'BrowserSession'),
     });
     for (const error of early) captureException(error);
   };
