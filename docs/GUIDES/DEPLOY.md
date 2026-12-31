@@ -60,6 +60,7 @@ In Vercel: **Add New → Project → Import** the repo. Framework is detected fr
 | `PUBLIC_CONTACT_KEY` | Production | if the service needs one | Public by design — it ships in the bundle |
 | `PUBLIC_ANALYTICS_PROVIDER` | Production | no | Off unless set |
 | `PUBLIC_ANALYTICS_DOMAIN` / `_ID` / `_SRC` | Production | per provider | |
+| `PUBLIC_ARGOS_DSN` | Production, Preview | no | Turns on visits and errors in Argos. Without it nothing is sent. [ARGOS.md](./ARGOS.md) |
 | `CONTENT_API_URL` | Production | no | Only when a CMS exists |
 | `CONTENT_API_TOKEN` | Production | no | |
 | `CONTENT_SITE_ID` | Production | no | Multi-tenant key |

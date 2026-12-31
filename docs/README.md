@@ -21,6 +21,7 @@
 | [STATIC_ASSETS.md](./GUIDES/STATIC_ASSETS.md) | Favicons, webmanifest, OG image |
 | [CONTACT_FORM.md](./GUIDES/CONTACT_FORM.md) | Choosing or changing the form transport |
 | [ANALYTICS.md](./GUIDES/ANALYTICS.md) | Turning analytics on |
+| [ARGOS.md](./GUIDES/ARGOS.md) | Visits and errors in Argos: what is tracked and how to turn it on |
 | [DEPLOY.md](./GUIDES/DEPLOY.md) | Vercel setup, env vars, going live |
 | [TESTING.md](./GUIDES/TESTING.md) | What the suite covers and where a new test belongs |
 | [UPDATING_FROM_BLUEPRINT.md](./GUIDES/UPDATING_FROM_BLUEPRINT.md) | Taking blueprint fixes into a live clone |

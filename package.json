@@ -35,11 +35,13 @@
     "pre-deploy": "npm run lint && npm run check && npm run build && npm test && npm run audit && npm run doctor"
   },
   "dependencies": {
+    "@argos/browser": "https://github.com/dPeluChe/argos-sdk/releases/download/v0.20.1/argos-browser-0.20.1.tgz",
     "@astrojs/markdown-satteri": "0.4.3",
     "@astrojs/react": "^7.1.4",
     "@astrojs/rss": "^4.0.19",
     "@astrojs/sitemap": "3.7.4",
     "@iconify-json/lucide": "^1.2.151",
+    "@sentry/browser": "^11.30.0",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.7",
     "astro-icon": "^1.2.0",
