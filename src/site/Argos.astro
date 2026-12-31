@@ -28,39 +28,42 @@ const button =
 {
   dsn && (
     <>
-      <div class="relative z-10 bg-surface pb-24 text-center sm:pb-6">
+      <div class="relative z-10 bg-surface text-center has-[button:not([hidden])]:pb-24 sm:has-[button:not([hidden])]:pb-6">
         <button
           type="button"
+          hidden
           data-consent-change
           class="cursor-pointer text-xs text-fg-muted underline underline-offset-2 transition-colors hover:text-brand"
         >
           {text.change}
         </button>
       </div>
-      <section
-        hidden
-        data-argos={JSON.stringify(config)}
-        aria-labelledby="consent-title"
-        class="fixed inset-x-3 bottom-21 z-45 rounded-lg border border-border bg-surface p-4 shadow-lg sm:right-5 sm:bottom-5 sm:left-auto sm:max-w-xs"
-      >
-        <h2 id="consent-title" tabindex="-1" class="text-sm font-semibold text-fg">
-          {text.title}
-        </h2>
-        <p class="mt-1.5 text-xs leading-relaxed text-fg-muted">
-          {text.body}{' '}
-          <a class="text-brand underline underline-offset-2" href={routeHref(site, locale, 'privacy')}>
-            {text.details}
-          </a>
-        </p>
-        <div class="mt-3 flex gap-2">
-          <button type="button" data-consent="decline" class={button}>
-            {text.decline}
-          </button>
-          <button type="button" data-consent="accept" class={button}>
-            {text.accept}
-          </button>
-        </div>
-      </section>
+      <div aria-live="polite">
+        <section
+          hidden
+          data-argos={JSON.stringify(config)}
+          aria-labelledby="consent-title"
+          class="fixed inset-x-3 bottom-21 z-45 rounded-lg border border-border bg-surface p-4 shadow-lg sm:right-5 sm:bottom-5 sm:left-auto sm:max-w-xs"
+        >
+          <h2 id="consent-title" tabindex="-1" class="text-sm font-semibold text-fg">
+            {text.title}
+          </h2>
+          <p class="mt-1.5 text-xs leading-relaxed text-fg-muted">
+            {text.body}{' '}
+            <a class="text-brand underline underline-offset-2" href={routeHref(site, locale, 'privacy')}>
+              {text.details}
+            </a>
+          </p>
+          <div class="mt-3 flex gap-2">
+            <button type="button" data-consent="decline" class={button}>
+              {text.decline}
+            </button>
+            <button type="button" data-consent="accept" class={button}>
+              {text.accept}
+            </button>
+          </div>
+        </section>
+      </div>
       <script>
         import './argos';
       </script>

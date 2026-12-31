@@ -29,7 +29,8 @@ A Vercel production deploy reports as `production`, a preview as `staging` and a
 Nothing is tracked until the visitor accepts the notice (`src/site/Argos.astro`, texts in
 `src/site/consent.json`). No answer counts as a no. The SDK keeps the answer in `argos.consent`.
 
-- Do Not Track and Global Privacy Control count as a no, and the notice is not shown.
+- Do Not Track and Global Privacy Control count as a no, even over an earlier yes. The notice and
+  its button are not shown.
 - "Visit measurement", at the bottom of every page, opens the notice again.
 - A later no also removes the IDs that were saved.
 
@@ -39,7 +40,7 @@ change both together, and its date.
 ## Not covered
 
 - Visitors who decline or do not answer are not counted at all. Counting them without storing
-  anything needs a new mode in the Argos SDK, already requested.
+  anything needs changes in the Argos server, dashboards and SDK; proposed, not started.
 - Visits of AI agents (ChatGPT, Claude) do not run the script. They need a Vercel middleware, as in
   `dpeluche-landing`.
 - Source maps are not uploaded, so production stack traces stay minified.

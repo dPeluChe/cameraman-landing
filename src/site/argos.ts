@@ -8,39 +8,93 @@ interface ArgosConfig {
   isNotFound: boolean;
 }
 
-// Sentry is the heaviest script of the page, so it waits for an idle browser.
-// Errors thrown before that are kept and sent once it is up.
+const ANSWER_KEY = 'argos.consent';
+
+const connection = ({ dsn, environment, release }: ArgosConfig) => ({ dsn, environment, release, requireConsent: true });
+const isMeasuring = () => getClient()?.collecting() ?? false;
+
+function asksNotToBeTracked(): boolean {
+  const { globalPrivacyControl, doNotTrack } = navigator as Navigator & { globalPrivacyControl?: boolean };
+  // Old Safari only has it on window; old Firefox says "yes".
+  const signals = [doNotTrack, (window as Window & { doNotTrack?: string }).doNotTrack];
+  return globalPrivacyControl === true || signals.some((signal) => signal === '1' || signal === 'yes');
+}
+
+/** The SDK falls back to sessionStorage, and a blocked storage throws on access. */
+function eachStorage(use: (storage: Storage) => void) {
+  for (const kind of ['localStorage', 'sessionStorage'] as const) {
+    try {
+      use(window[kind]);
+    } catch {
+      // Blocked: nothing was saved there either.
+    }
+  }
+}
+
+// Read here and not through the SDK: starting it sends what a previous visit left unsent.
+function savedAnswer(): string | null {
+  let answer: string | null = null;
+  eachStorage((storage) => (answer ??= storage.getItem(ANSWER_KEY)));
+  return answer;
+}
+
+function removeIds() {
+  eachStorage((storage) => {
+    for (const key of Object.keys(storage)) {
+      if (key.startsWith('argos.') && key !== ANSWER_KEY) storage.removeItem(key);
+    }
+  });
+}
+
+let earlyErrors: unknown[] = [];
 let reportingErrors = false;
 
+// Sentry is the heaviest script of the page, so it waits for an idle browser.
+// Errors thrown before that are kept and sent once it is up.
 function reportErrors({ dsn, environment, release }: ArgosConfig) {
   if (reportingErrors) return;
   reportingErrors = true;
-  const early: unknown[] = [];
-  const onError = (event: ErrorEvent) => early.push(event.error ?? event.message);
-  const onRejection = (event: PromiseRejectionEvent) => early.push(event.reason);
+  const keep = (error: unknown) => isMeasuring() && earlyErrors.push(error);
+  const onError = (event: ErrorEvent) => keep(event.error ?? event.message);
+  const onRejection = (event: PromiseRejectionEvent) => keep(event.reason);
   window.addEventListener('error', onError);
   window.addEventListener('unhandledrejection', onRejection);
+  const stopKeeping = () => {
+    window.removeEventListener('error', onError);
+    window.removeEventListener('unhandledrejection', onRejection);
+  };
 
   const load = async () => {
     // Named imports: the whole namespace would ship replay and tracing too.
     const { init: initSentry, captureException } = await import('@sentry/browser');
-    window.removeEventListener('error', onError);
-    window.removeEventListener('unhandledrejection', onRejection);
+    stopKeeping();
+    if (!isMeasuring()) {
+      reportingErrors = false;
+      return;
+    }
     initSentry({
       dsn,
       environment,
       release,
       // Null after a withdrawal: the SDK would still send the error, only without the visit.
-      beforeSend: (event) => (getClient()?.collecting() ? argosBeforeSend(event) : null),
+      beforeSend: (event) => (isMeasuring() ? argosBeforeSend(event) : null),
+      // It would report the errors dropped after a withdrawal.
+      sendClientReports: false,
       tracesSampleRate: 0,
       // The privacy page lists what is collected: no IP, cookies, clicks, keys or console text.
       dataCollection: { userInfo: false, cookies: false },
       maxBreadcrumbs: 0,
       integrations: (defaults) => defaults.filter(({ name }) => name !== 'BrowserSession'),
     });
-    for (const error of early) captureException(error);
+    for (const error of earlyErrors) captureException(error);
+    earlyErrors = [];
   };
-  const start = () => void load().catch(() => console.warn('argos: error reporting did not load'));
+  const start = () =>
+    void load().catch(() => {
+      stopKeeping();
+      reportingErrors = false;
+      console.warn('argos: error reporting did not load');
+    });
 
   // Safari has no requestIdleCallback.
   if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(start, { timeout: 4000 });
@@ -53,44 +107,52 @@ function measure(config: ArgosConfig) {
   reportErrors(config);
 }
 
-const connection = ({ dsn, environment, release }: ArgosConfig) => ({ dsn, environment, release, requireConsent: true });
+function accept(config: ArgosConfig) {
+  if (isMeasuring()) return;
+  // Two starts: the SDK takes a page seen before the yes as already counted.
+  init({ ...connection(config), engagement: false, webVitals: false });
+  grantConsent();
+  measure(config);
+}
 
-/** Closed first: a refused SDK still notes the time of the visit when the page is left. */
-function forgetVisitor() {
+function decline(config: ArgosConfig) {
+  if (!getClient()) init({ ...connection(config), engagement: false, webVitals: false });
   revokeConsent();
+  // Closed: a refused SDK still notes the time of the visit when the page is left.
   close();
-  for (const key of Object.keys(localStorage)) {
-    if (key.startsWith('argos.') && key !== 'argos.consent') localStorage.removeItem(key);
-  }
+  earlyErrors = [];
+  removeIds();
 }
 
 function start(notice: HTMLElement) {
+  if (asksNotToBeTracked()) {
+    removeIds();
+    return;
+  }
   const config = JSON.parse(notice.dataset.argos!) as ArgosConfig;
-  // Only reads the answer. Tracking starts in measure(): this page would count as seen before the yes.
-  const openGate = () => init({ ...connection(config), engagement: false, webVitals: false });
-  const gate = openGate();
-  if (!gate) return;
+  const change = document.querySelector<HTMLElement>('[data-consent-change]');
+  let openedFromButton = false;
 
-  notice.querySelector('[data-consent="accept"]')?.addEventListener('click', () => {
-    notice.hidden = true;
-    if (getClient()?.collecting()) return;
-    openGate();
-    grantConsent();
-    measure(config);
-  });
-  notice.querySelector('[data-consent="decline"]')?.addEventListener('click', () => {
-    notice.hidden = true;
-    forgetVisitor();
-  });
-  document.querySelector('[data-consent-change]')?.addEventListener('click', () => {
+  const answerWith = (selector: string, answer: (config: ArgosConfig) => void) =>
+    notice.querySelector(selector)?.addEventListener('click', () => {
+      notice.hidden = true;
+      if (openedFromButton) change?.focus();
+      answer(config);
+    });
+  answerWith('[data-consent="accept"]', accept);
+  answerWith('[data-consent="decline"]', decline);
+
+  if (change) change.hidden = false;
+  change?.addEventListener('click', () => {
+    openedFromButton = true;
     notice.hidden = false;
     notice.querySelector<HTMLElement>('h2')?.focus();
   });
 
-  // Do Not Track and Global Privacy Control read as a refusal, so they see no notice.
-  const answer = gate.consentState();
+  const answer = savedAnswer();
   if (answer === 'granted') measure(config);
-  else if (answer === 'unknown') notice.hidden = false;
+  else if (answer === 'denied') removeIds();
+  else notice.hidden = false;
 }
 
 const notice = document.querySelector<HTMLElement>('[data-argos]');
