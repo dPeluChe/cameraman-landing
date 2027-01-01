@@ -21,8 +21,7 @@ cannot catch.**
 | `tests/nav-vs-routes.test.ts` | Every internal nav and footer link resolves to a page the router builds, so a segment rename cannot leave hrefs 404ing. |
 | `tests/contact.test.ts` | Form transport, honeypot behavior, Markdown HTML escaping. |
 | `tests/security.test.ts` | CMS content cannot inject script: the safe-URL rule, both markdown renderers, and the analytics snippet. |
-| `tests/argos.test.ts` | The notice and its answers, errors only after a yes, and only a production deploy reports as production. Simulated SDK. |
-| `tests/argos-consent.test.ts` | With the real Argos SDK: nothing is sent or stored before a yes, and a no leaves only the answer. |
+| `tests/argos.test.ts` | Argos tracks only after a yes, a no leaves only the answer (with the real SDK), and only a production deploy reports as production. |
 | `tests/contrast.test.ts` | WCAG ratios computed over every declared token pair, both themes. |
 | `tests/build-output.test.ts` | The HTML actually shipped in `dist/`. |
 | `tests/fonts.test.ts` | Font config: every declared font is preloaded through `font-vars.mjs`, and each sets `styles` (Astro defaults to normal plus italic). |
