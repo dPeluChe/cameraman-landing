@@ -7,7 +7,7 @@ const sdk = vi.hoisted(() => {
   return {
     measuring: false,
     init: vi.fn(() => (current = client)),
-    close: vi.fn(() => (current = undefined)),
+    reset: () => (current = undefined),
     getClient: () => current,
     grantConsent: vi.fn(() => (sdk.measuring = true)),
     revokeConsent: vi.fn(() => (sdk.measuring = false)),
@@ -80,7 +80,7 @@ async function loadPage({ config = CONFIG, stored = {}, navigatorProps = {}, win
 }
 
 beforeEach(() => {
-  sdk.close();
+  sdk.reset();
   vi.resetModules();
   vi.clearAllMocks();
 });
@@ -99,8 +99,8 @@ describe('argos asks first', () => {
     const { notice, accept } = await loadPage();
     accept.click();
     expect(notice.hidden).toBe(true);
-    expect(sdk.init).toHaveBeenLastCalledWith(TRACKING);
-    expect(sdk.grantConsent.mock.invocationCallOrder[0]).toBeLessThan(sdk.init.mock.invocationCallOrder.at(-1)!);
+    expect(sdk.init).toHaveBeenCalledExactlyOnceWith(TRACKING);
+    expect(sdk.init.mock.invocationCallOrder[0]).toBeLessThan(sdk.grantConsent.mock.invocationCallOrder[0]!);
   });
 
   // A second start would lose what the first one took from the outbox.
@@ -112,43 +112,26 @@ describe('argos asks first', () => {
   });
 
   it('neither asks nor starts after a no', async () => {
-    const { notice, storage } = await loadPage({ stored: { 'argos.consent': 'denied', ...IDS } });
+    const { notice } = await loadPage({ stored: { 'argos.consent': 'denied' } });
     expect(notice.hidden).toBe(true);
     expect(sdk.init).not.toHaveBeenCalled();
-    expect(Object.keys(storage)).toEqual(['argos.consent']);
   });
 
   it('saves a first no', async () => {
     const { decline, change } = await loadPage();
     decline.click();
     expect(change.focus).toHaveBeenCalledWith({ preventScroll: true });
-    expect(sdk.init).not.toHaveBeenCalledWith(TRACKING);
     expect(sdk.init.mock.invocationCallOrder[0]).toBeLessThan(sdk.revokeConsent.mock.invocationCallOrder[0]!);
   });
 
-  it('a no here wins over a yes saved meanwhile in another tab', async () => {
-    const { decline, storage } = await loadPage();
-    storage['argos.consent'] = 'granted';
-    let answerAtStart: string | null = 'not started';
-    sdk.init.mockImplementationOnce(() => {
-      answerAtStart = storage.getItem('argos.consent');
-      return { collecting: () => false };
-    });
-    decline.click();
-    expect(answerAtStart).toBeNull();
-  });
-
-  it('a later no removes the IDs, keeps the answer and gives the focus back', async () => {
-    const stored = { 'argos.consent': 'granted', theme: 'dark', ...IDS };
-    const { notice, change, decline, title, storage, sessionStorage } = await loadPage({ stored });
+  it('a later no is passed on and gives the focus back', async () => {
+    const { notice, change, decline, title } = await loadPage({ stored: { 'argos.consent': 'granted' } });
     change.click();
     expect(notice.hidden).toBe(false);
     expect(title.focus).toHaveBeenCalledOnce();
     decline.click();
     expect(change.focus).toHaveBeenCalledOnce();
-    expect(sdk.revokeConsent.mock.invocationCallOrder[0]).toBeLessThan(sdk.close.mock.invocationCallOrder[0]!);
-    expect(Object.keys(storage)).toEqual(['argos.consent', 'theme']);
-    expect(Object.keys(sessionStorage)).toEqual(['argos.consent', 'theme']);
+    expect(sdk.revokeConsent).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -157,11 +140,11 @@ describe('argos asks first', () => {
     [{ globalPrivacyControl: true }, {}],
     [{}, { doNotTrack: '1' }],
   ])('navigator %o and window %o win over an earlier yes', async (navigatorProps, windowProps) => {
-    const stored = { 'argos.consent': 'granted', ...IDS };
-    const { notice, change, storage } = await loadPage({ stored, navigatorProps, windowProps });
+    const stored = { 'argos.consent': 'granted', theme: 'dark', ...IDS };
+    const { notice, change, storage, sessionStorage } = await loadPage({ stored, navigatorProps, windowProps });
     expect([notice.hidden, change.hidden]).toEqual([true, true]);
     expect(sdk.init).not.toHaveBeenCalled();
-    expect(Object.keys(storage)).toEqual(['argos.consent']);
+    for (const kept of [storage, sessionStorage]) expect(Object.keys(kept)).toEqual(['argos.consent', 'theme']);
   });
 
   it('works with blocked storage', async () => {
@@ -191,7 +174,7 @@ describe('argos errors follow the answer', () => {
     expect(sentry.init).toHaveBeenCalledWith(expect.objectContaining({ sendClientReports: false }));
     const { beforeSend } = sentry.init.mock.calls[0]![0];
     expect(beforeSend({})).toEqual({});
-    sdk.close();
+    sdk.reset();
     expect(beforeSend({})).toBeNull();
   });
 

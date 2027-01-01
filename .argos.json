@@ -1,5 +1,5 @@
 {
-  "reviewed": "0.20.1",
+  "reviewed": "0.20.2",
   "skip": {
     "maps-upload": "not set up yet: docs/GUIDES/ARGOS.md, Not covered",
     "maps-build": "not set up yet: docs/GUIDES/ARGOS.md, Not covered",

@@ -1,5 +1,5 @@
 // Runs only on pages that Argos.astro gave a config to. docs/GUIDES/ARGOS.md
-import { argosBeforeSend, close, getClient, grantConsent, init, notFound, revokeConsent } from '@argos/browser';
+import { argosBeforeSend, getClient, grantConsent, init, notFound, revokeConsent } from '@argos/browser';
 
 interface ArgosConfig {
   dsn: string;
@@ -10,7 +10,6 @@ interface ArgosConfig {
 
 const ANSWER_KEY = 'argos.consent';
 
-const connection = ({ dsn, environment, release }: ArgosConfig) => ({ dsn, environment, release, requireConsent: true });
 const isMeasuring = () => getClient()?.collecting() ?? false;
 
 function asksNotToBeTracked(): boolean {
@@ -31,7 +30,7 @@ function eachStorage(use: (storage: Storage) => void) {
   }
 }
 
-// Read here and not through the SDK: starting it sends what a previous visit left unsent.
+// Read here and not through the SDK: starting it writes to the storage, if only to try it.
 function savedAnswer(): string | null {
   let answer: string | null = null;
   eachStorage((storage) => (answer ??= storage.getItem(ANSWER_KEY)));
@@ -101,34 +100,32 @@ function reportErrors({ dsn, environment, release }: ArgosConfig) {
   else window.setTimeout(start, 1500);
 }
 
+function connect({ dsn, environment, release }: ArgosConfig) {
+  if (getClient()) return;
+  init({ dsn, environment, release, requireConsent: true, autoPageviews: true, autoOutbound: true, autoDownloads: true });
+}
+
 function measure(config: ArgosConfig) {
-  init({ ...connection(config), autoPageviews: true, autoOutbound: true, autoDownloads: true });
+  connect(config);
   if (config.isNotFound) notFound();
   reportErrors(config);
 }
 
 function accept(config: ArgosConfig) {
   if (isMeasuring()) return;
-  // Two starts: the SDK takes a page seen before the yes as already counted.
-  init({ ...connection(config), engagement: false, webVitals: false });
+  connect(config);
   grantConsent();
   measure(config);
 }
 
 function decline(config: ArgosConfig) {
-  if (!getClient()) {
-    // Another tab may have saved a yes since: starting on it would send a heartbeat.
-    eachStorage((storage) => storage.removeItem(ANSWER_KEY));
-    init({ ...connection(config), engagement: false, webVitals: false });
-  }
+  connect(config);
   revokeConsent();
-  // Closed: a refused SDK still notes the time of the visit when the page is left.
-  close();
   earlyErrors = [];
-  removeIds();
 }
 
 function start(notice: HTMLElement) {
+  // The SDK would let an earlier yes win.
   if (asksNotToBeTracked()) {
     removeIds();
     return;
@@ -154,8 +151,7 @@ function start(notice: HTMLElement) {
 
   const answer = savedAnswer();
   if (answer === 'granted') measure(config);
-  else if (answer === 'denied') removeIds();
-  else notice.hidden = false;
+  else if (answer !== 'denied') notice.hidden = false;
 }
 
 const notice = document.querySelector<HTMLElement>('[data-argos]');
