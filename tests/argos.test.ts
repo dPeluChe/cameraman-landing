@@ -137,9 +137,10 @@ describe('argos asks first', () => {
   });
 
   it('neither asks nor starts after a no', async () => {
-    const { notice } = await loadPage({ stored: { 'argos.consent': 'denied' } });
+    const { notice, storage } = await loadPage({ stored: { 'argos.consent': 'denied', ...IDS } });
     expect(notice.hidden).toBe(true);
     expect(sdk.init).not.toHaveBeenCalled();
+    expect(Object.keys(storage)).toEqual(['argos.consent']);
   });
 
   it('saves a first no', async () => {
@@ -304,6 +305,16 @@ describe('argos errors follow the answer', () => {
     decline.click();
     listeners.error!({ error: 'after the no' });
     accept.click();
+    listeners.error!({ error: 'after the yes' });
+    await idle();
+    expect(sentry.captureException).toHaveBeenCalledExactlyOnceWith('after the yes');
+  });
+
+  it('a no in another tab drops the errors kept in this one', async () => {
+    const { listeners, idle } = await loadPage({ stored: { 'argos.consent': 'granted' } });
+    listeners.error!({ error: 'before the no' });
+    listeners.storage!({ key: 'argos.consent', newValue: 'denied' });
+    listeners.storage!({ key: 'argos.consent', newValue: 'granted' });
     listeners.error!({ error: 'after the yes' });
     await idle();
     expect(sentry.captureException).toHaveBeenCalledExactlyOnceWith('after the yes');

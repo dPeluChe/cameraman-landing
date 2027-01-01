@@ -149,9 +149,15 @@ function start(notice: HTMLElement) {
     notice.querySelector<HTMLElement>('h2')?.focus();
   });
 
+  // The SDK hears a no from another tab by itself; these errors are ours.
+  window.addEventListener('storage', ({ key, newValue }) => {
+    if (key === ANSWER_KEY && newValue === 'denied') earlyErrors = [];
+  });
+
   const answer = savedAnswer();
   if (answer === 'granted') measure(config);
-  else if (answer !== 'denied') notice.hidden = false;
+  else if (answer === 'denied') removeIds();
+  else notice.hidden = false;
 }
 
 const notice = document.querySelector<HTMLElement>('[data-argos]');
