@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { argosEnvironment, argosRelease } from '../src/site/argos-release.mjs';
 
@@ -7,7 +8,7 @@ const sdk = vi.hoisted(() => {
   return {
     measuring: false,
     init: vi.fn(() => (current = client)),
-    close: vi.fn(() => (current = undefined)),
+    reset: () => (current = undefined),
     getClient: () => current,
     grantConsent: vi.fn(() => (sdk.measuring = true)),
     revokeConsent: vi.fn(() => (sdk.measuring = false)),
@@ -23,22 +24,28 @@ const CONFIG = { dsn: 'https://key@argos.example.com/7', environment: 'productio
 const TRACKING = expect.objectContaining({ dsn: CONFIG.dsn, environment: 'production', autoPageviews: true });
 const IDS = { 'argos.anon_id': 'a', 'argos.outbox': '[]' };
 
-const fakeStorage = (stored: Record<string, string>) =>
-  Object.assign(
-    Object.create({
-      getItem(this: Record<string, string>, key: string) {
-        return this[key] ?? null;
-      },
-      removeItem(this: Record<string, string>, key: string) {
-        delete this[key];
-      },
-    }),
-    stored,
-  );
+const storagePrototype = {
+  getItem(this: Record<string, string>, key: string) {
+    return this[key] ?? null;
+  },
+  setItem(this: Record<string, string>, key: string, value: string) {
+    this[key] = value;
+  },
+  removeItem(this: Record<string, string>, key: string) {
+    delete this[key];
+  },
+};
+const fakeStorage = (stored: Record<string, string>) => Object.assign(Object.create(storagePrototype), stored);
 
 const element = (extra: object = {}) => {
   let onClick = () => {};
-  return { hidden: true, focus: vi.fn(), addEventListener: (_: string, run: () => void) => (onClick = run), click: () => onClick(), ...extra };
+  return {
+    hidden: true,
+    focus: vi.fn(),
+    addEventListener: (_: string, run: () => void) => (onClick = run),
+    click: () => onClick(),
+    ...extra,
+  };
 };
 
 interface Page {
@@ -46,9 +53,11 @@ interface Page {
   stored?: Record<string, string>;
   navigatorProps?: object;
   windowProps?: object;
+  /** For the real SDK, which reads globalThis. */
+  globals?: object;
 }
 
-async function loadPage({ config = CONFIG, stored = {}, navigatorProps = {}, windowProps = {} }: Page = {}) {
+async function loadPage({ config = CONFIG, stored = {}, navigatorProps = {}, windowProps = {}, globals }: Page = {}) {
   sdk.measuring = stored['argos.consent'] === 'granted';
   const [accept, decline, change, title] = [element(), element(), element(), element()];
   const notice = element({
@@ -60,9 +69,16 @@ async function loadPage({ config = CONFIG, stored = {}, navigatorProps = {}, win
   const listeners: Record<string, (event: object) => void> = {};
   let onIdle = () => {};
   vi.stubGlobal('navigator', navigatorProps);
-  vi.stubGlobal('document', {
+  const document = Object.assign(new EventTarget(), {
+    title: 'Cameraman',
+    visibilityState: 'visible',
+    documentElement: { scrollHeight: 2000 },
     querySelector: (selector: string) => (selector.includes('change') ? change : config && notice),
   });
+  vi.stubGlobal('document', document);
+  if (globals) {
+    for (const [name, value] of Object.entries({ localStorage: storage, sessionStorage, ...globals })) vi.stubGlobal(name, value);
+  }
   vi.stubGlobal('window', {
     localStorage: storage,
     sessionStorage,
@@ -79,8 +95,17 @@ async function loadPage({ config = CONFIG, stored = {}, navigatorProps = {}, win
   return { notice, accept, decline, change, title, storage, sessionStorage, listeners, idle };
 }
 
+const require = createRequire(import.meta.url);
+
+/** A new copy per page: Vitest does not reset packages, and the SDK remembers the page it counted. */
+function realSdk() {
+  const entry = require.resolve('@argos/browser');
+  delete require.cache[entry];
+  return require(entry);
+}
+
 beforeEach(() => {
-  sdk.close();
+  sdk.reset();
   vi.resetModules();
   vi.clearAllMocks();
 });
@@ -99,8 +124,8 @@ describe('argos asks first', () => {
     const { notice, accept } = await loadPage();
     accept.click();
     expect(notice.hidden).toBe(true);
-    expect(sdk.init).toHaveBeenLastCalledWith(TRACKING);
-    expect(sdk.grantConsent.mock.invocationCallOrder[0]).toBeLessThan(sdk.init.mock.invocationCallOrder.at(-1)!);
+    expect(sdk.init).toHaveBeenCalledExactlyOnceWith(TRACKING);
+    expect(sdk.init.mock.invocationCallOrder[0]).toBeLessThan(sdk.grantConsent.mock.invocationCallOrder[0]!);
   });
 
   // A second start would lose what the first one took from the outbox.
@@ -122,33 +147,17 @@ describe('argos asks first', () => {
     const { decline, change } = await loadPage();
     decline.click();
     expect(change.focus).toHaveBeenCalledWith({ preventScroll: true });
-    expect(sdk.init).not.toHaveBeenCalledWith(TRACKING);
     expect(sdk.init.mock.invocationCallOrder[0]).toBeLessThan(sdk.revokeConsent.mock.invocationCallOrder[0]!);
   });
 
-  it('a no here wins over a yes saved meanwhile in another tab', async () => {
-    const { decline, storage } = await loadPage();
-    storage['argos.consent'] = 'granted';
-    let answerAtStart: string | null = 'not started';
-    sdk.init.mockImplementationOnce(() => {
-      answerAtStart = storage.getItem('argos.consent');
-      return { collecting: () => false };
-    });
-    decline.click();
-    expect(answerAtStart).toBeNull();
-  });
-
-  it('a later no removes the IDs, keeps the answer and gives the focus back', async () => {
-    const stored = { 'argos.consent': 'granted', theme: 'dark', ...IDS };
-    const { notice, change, decline, title, storage, sessionStorage } = await loadPage({ stored });
+  it('a later no is passed on and gives the focus back', async () => {
+    const { notice, change, decline, title } = await loadPage({ stored: { 'argos.consent': 'granted' } });
     change.click();
     expect(notice.hidden).toBe(false);
     expect(title.focus).toHaveBeenCalledOnce();
     decline.click();
     expect(change.focus).toHaveBeenCalledOnce();
-    expect(sdk.revokeConsent.mock.invocationCallOrder[0]).toBeLessThan(sdk.close.mock.invocationCallOrder[0]!);
-    expect(Object.keys(storage)).toEqual(['argos.consent', 'theme']);
-    expect(Object.keys(sessionStorage)).toEqual(['argos.consent', 'theme']);
+    expect(sdk.revokeConsent).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -157,11 +166,11 @@ describe('argos asks first', () => {
     [{ globalPrivacyControl: true }, {}],
     [{}, { doNotTrack: '1' }],
   ])('navigator %o and window %o win over an earlier yes', async (navigatorProps, windowProps) => {
-    const stored = { 'argos.consent': 'granted', ...IDS };
-    const { notice, change, storage } = await loadPage({ stored, navigatorProps, windowProps });
+    const stored = { 'argos.consent': 'granted', theme: 'dark', ...IDS };
+    const { notice, change, storage, sessionStorage } = await loadPage({ stored, navigatorProps, windowProps });
     expect([notice.hidden, change.hidden]).toEqual([true, true]);
     expect(sdk.init).not.toHaveBeenCalled();
-    expect(Object.keys(storage)).toEqual(['argos.consent']);
+    for (const kept of [storage, sessionStorage]) expect(Object.keys(kept)).toEqual(['argos.consent', 'theme']);
   });
 
   it('works with blocked storage', async () => {
@@ -182,6 +191,93 @@ describe('argos asks first', () => {
   });
 });
 
+// The real SDK: what it stores and sends is what the privacy page promises.
+describe('what reaches Argos and the storage', () => {
+  let sent: string[][] = [];
+
+  async function loadRealPage(stored: Record<string, string> = {}) {
+    const browser = new EventTarget();
+    const setItem = vi.spyOn(storagePrototype, 'setItem');
+    vi.doMock('@argos/browser', realSdk);
+    const page = await loadPage({
+      stored,
+      globals: {
+        location: new URL('https://cameraman.dev/privacy'),
+        addEventListener: browser.addEventListener.bind(browser),
+        removeEventListener: browser.removeEventListener.bind(browser),
+        fetch: (_url: string, { body }: { body: string }) => {
+          const { events = [] } = JSON.parse(body) as { events?: { name: string }[] };
+          sent.push(events.map(({ name }) => name));
+          return Promise.resolve(new Response('{}', { status: 202 }));
+        },
+      },
+    });
+    const leave = async () => {
+      browser.dispatchEvent(new Event('pagehide'));
+      await vi.advanceTimersByTimeAsync(10_000);
+    };
+    const pageviews = () => sent.flat().filter((name) => name === 'pageview');
+    return { ...page, leave, pageviews, setItem };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sent = [];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.doMock('@argos/browser', () => sdk);
+  });
+
+  it('nothing until there is an answer', async () => {
+    const { leave, setItem } = await loadRealPage();
+    await leave();
+    expect(sent).toEqual([]);
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('a yes counts the page the visitor is on, once', async () => {
+    const { accept, leave, pageviews, storage } = await loadRealPage();
+    accept.click();
+    await leave();
+    expect(pageviews()).toHaveLength(1);
+    expect(Object.keys(storage)).toContain('argos.visitor_id');
+  });
+
+  it('a yes from an earlier page counts this one, once', async () => {
+    const { leave, pageviews } = await loadRealPage({ 'argos.consent': 'granted' });
+    await leave();
+    expect(pageviews()).toHaveLength(1);
+  });
+
+  it('a first no sends nothing and saves only the answer', async () => {
+    const { decline, leave, storage } = await loadRealPage();
+    decline.click();
+    await leave();
+    expect(sent).toEqual([]);
+    expect({ ...storage }).toEqual({ 'argos.consent': 'denied' });
+  });
+
+  it('a first no wins over a yes saved meanwhile in another tab', async () => {
+    const { decline, leave, storage } = await loadRealPage();
+    const unsent = [{ event_id: 'e', event_time: new Date().toISOString(), name: 'pageview' }];
+    Object.assign(storage, { ...IDS, 'argos.consent': 'granted', 'argos.outbox': JSON.stringify(unsent) });
+    decline.click();
+    await leave();
+    expect(sent).toEqual([]);
+    expect({ ...storage }).toEqual({ 'argos.consent': 'denied' });
+  });
+
+  it('a later no drops the page not sent yet and leaves only the answer', async () => {
+    const { decline, leave, storage } = await loadRealPage({ 'argos.consent': 'granted', theme: 'dark' });
+    expect(Object.keys(storage)).toContain('argos.visitor_id');
+    decline.click();
+    await leave();
+    expect(sent.flat()).toEqual([]);
+    expect({ ...storage }).toEqual({ 'argos.consent': 'denied', theme: 'dark' });
+  });
+});
+
 describe('argos errors follow the answer', () => {
   it('sends the ones from before Sentry was up, and reports no drops', async () => {
     const { listeners, idle } = await loadPage({ stored: { 'argos.consent': 'granted' } });
@@ -191,7 +287,7 @@ describe('argos errors follow the answer', () => {
     expect(sentry.init).toHaveBeenCalledWith(expect.objectContaining({ sendClientReports: false }));
     const { beforeSend } = sentry.init.mock.calls[0]![0];
     expect(beforeSend({})).toEqual({});
-    sdk.close();
+    sdk.reset();
     expect(beforeSend({})).toBeNull();
   });
 
@@ -209,6 +305,16 @@ describe('argos errors follow the answer', () => {
     decline.click();
     listeners.error!({ error: 'after the no' });
     accept.click();
+    listeners.error!({ error: 'after the yes' });
+    await idle();
+    expect(sentry.captureException).toHaveBeenCalledExactlyOnceWith('after the yes');
+  });
+
+  it('a no in another tab drops the errors kept in this one', async () => {
+    const { listeners, idle } = await loadPage({ stored: { 'argos.consent': 'granted' } });
+    listeners.error!({ error: 'before the no' });
+    listeners.storage!({ key: 'argos.consent', newValue: 'denied' });
+    listeners.storage!({ key: 'argos.consent', newValue: 'granted' });
     listeners.error!({ error: 'after the yes' });
     await idle();
     expect(sentry.captureException).toHaveBeenCalledExactlyOnceWith('after the yes');
